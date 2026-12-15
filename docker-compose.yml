@@ -10,6 +10,11 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   embedding-service:
     build:
@@ -19,7 +24,14 @@ services:
     environment:
       DATABASE_URL: "postgres://postgres:postgres@db:5432/postgres"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 5051), timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   cf-service:
     build:
@@ -29,7 +41,14 @@ services:
     environment:
       DATABASE_URL: "postgres://postgres:postgres@db:5432/postgres"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 50052), timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   api:
     build:
@@ -40,10 +59,19 @@ services:
       EMBEDDING_SERVICE_ADDR: "embedding-service:5051"
       CF_SERVICE_ADDR: "cf-service:50052"
     depends_on:
-      - db
-      - embedding-service
-      - cf-service
-  
+      db:
+        condition: service_healthy
+      embedding-service:
+        condition: service_healthy
+      cf-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
   frontend:
     build:
       context: ./frontend
@@ -51,7 +79,8 @@ services:
     ports:
       - "80:80"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     volumes:
       - ./frontend/nginx.local.conf:/etc/nginx/conf.d/default.conf:ro
 

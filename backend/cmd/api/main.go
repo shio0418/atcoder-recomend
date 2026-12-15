@@ -17,6 +17,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 	"github.com/pgvector/pgvector-go"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type recommendResponse struct {
@@ -155,6 +156,17 @@ func cfRecommendHandler(conn repository.DBTX) echo.HandlerFunc {
 	}
 }
 
+func healthzHandler(pool *pgxpool.Pool) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		ctx, cancel := context.WithTimeout(c.Request().Context(), 3*time.Second)
+		defer cancel()
+		if err := pool.Ping(ctx); err != nil {
+			return c.JSON(http.StatusServiceUnavailable, map[string]string{"error": "db unreachable"})
+		}
+		return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
+	}
+}
+
 func feedbackHandler(conn repository.DBTX) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		ctx := c.Request().Context()
@@ -193,5 +205,6 @@ func main() {
 	e.GET("/api/search", searchProblemHandler(pool))
 	e.GET("/api/cfRecommend", cfRecommendHandler(pool))
 	e.POST("/api/feedback", feedbackHandler(pool))
+	e.GET("/healthz", healthzHandler(pool))
 	e.Logger.Fatal(e.Start(":8080"))
 }
