@@ -1,28 +1,115 @@
 package main
 
 import (
+	"atcoder-recomend/internal/ac"
 	"atcoder-recomend/internal/cf"
 	"atcoder-recomend/internal/client"
 	"atcoder-recomend/internal/embedding"
 	"atcoder-recomend/internal/model"
 	"atcoder-recomend/internal/recommend"
 	"atcoder-recomend/internal/repository"
+	"cmp"
 	"context"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 	"github.com/pgvector/pgvector-go"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type recommendResponse struct {
 	Review []model.SolvedProblem `json:"review"`
 	New    []model.Problem       `json:"new"`
+}
+
+type RankedCandidate struct {
+	ProblemID string  `json:"problemId"`
+	Source    []string  `json:"source"`
+	Score     float32 `json:"score"`
+}
+
+const (
+	defaultBaseInterval     = 5.0
+	defaultGrowthRate       = 2.0
+	defaultDifficultyWeight = 1000.0
+	defaultOverdueCap       = 90.0
+)
+
+func parseFloatParam(c echo.Context, name string, def float64) float64 {
+	v, err := strconv.ParseFloat(c.QueryParam(name), 64)
+	if err != nil || v == 0 {
+		return def
+	}
+	return v
+}
+
+func buildCandidates(ctx context.Context, conn repository.DBTX, rating int, baseInterval, growthRate, difficultyWeight, overdueCap float64) ([]model.SolvedProblem, []model.Problem, error) {
+	tagStats, err := repository.GetTagStats(ctx, conn)
+	if err != nil {
+		return nil, nil, err
+	}
+	solvedProblems, err := repository.GetSolvedProblems(ctx, conn)
+	if err != nil {
+		return nil, nil, err
+	}
+	candidates, err := repository.ListCandidateProblems(ctx, conn)
+	if err != nil {
+		return nil, nil, err
+	}
+	reviewCandidates := recommend.ReviewCandidates(solvedProblems, time.Now(), baseInterval, growthRate, difficultyWeight, overdueCap)
+	newCandidates := recommend.NewCandidates(tagStats, rating, candidates)
+	return reviewCandidates, newCandidates, nil
+}
+
+func buildRankedRecommendations(ctx context.Context, conn repository.DBTX, userHandle string, rating int, baseInterval, growthRate, difficultyWeight, overdueCap float64) ([]RankedCandidate, error) {
+	reviewCandidates, newCandidates, err := buildCandidates(ctx, conn, rating, baseInterval, growthRate, difficultyWeight, overdueCap)
+	if err != nil {
+		return nil, err
+	}
+	cfIDs, err := cf.Recommend(ctx, userHandle, 10)
+	if err != nil {
+		return nil, err
+	}
+
+	sourcesByID := make(map[string][]string)
+	for _, p := range reviewCandidates {
+		sourcesByID[p.ProblemID] = append(sourcesByID[p.ProblemID], "review")
+	}
+	for _, p := range newCandidates {
+		sourcesByID[p.ProblemID] = append(sourcesByID[p.ProblemID], "new")
+	}
+	for _, id := range cfIDs {
+		sourcesByID[id] = append(sourcesByID[id], "cf")
+	}
+
+	var problemIDs []string
+	for id := range sourcesByID {
+		problemIDs = append(problemIDs, id)
+	}
+
+	scores, err := ac.ScoreProblems(ctx, userHandle, problemIDs)
+	if err != nil {
+		return nil, err
+	}
+	var ranked []RankedCandidate
+	for id, sources := range sourcesByID {
+		ranked = append(ranked, RankedCandidate{
+			ProblemID: id,
+			Source: sources,
+			Score: scores[id],
+		})
+	}
+
+	slices.SortFunc(ranked, func(a, b RankedCandidate) int {
+		return cmp.Compare(b.Score, a.Score)
+	})
+	return ranked, nil
 }
 
 func recommendHandler(conn repository.DBTX) echo.HandlerFunc {
@@ -32,41 +119,15 @@ func recommendHandler(conn repository.DBTX) echo.HandlerFunc {
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "rating取得失敗: " + err.Error()})
 		}
+		baseInterval := parseFloatParam(c, "base_interval", defaultBaseInterval)
+		growthRate := parseFloatParam(c, "growth_rate", defaultGrowthRate)
+		difficultyWeight := parseFloatParam(c, "difficulty_weight", defaultDifficultyWeight)
+		overdueCap := parseFloatParam(c, "overdue_cap", defaultOverdueCap)
 
-		tagStats, err := repository.GetTagStats(ctx, conn)
+		reviewCandidates, newCandidates, err := buildCandidates(ctx, conn, rating, baseInterval, growthRate, difficultyWeight, overdueCap)
 		if err != nil {
-			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "tagStats取得失敗: " + err.Error()})
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "候補取得失敗: " + err.Error()})
 		}
-
-		solvedProblems, err := repository.GetSolvedProblems(ctx, conn)
-		if err != nil {
-			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "solvedProblems取得失敗: " + err.Error()})
-		}
-
-		candidates, err := repository.ListCandidateProblems(ctx, conn)
-		if err != nil {
-			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "candidates取得失敗: " + err.Error()})
-		}
-
-		baseInterval, _ := strconv.ParseFloat(c.QueryParam("base_interval"), 64)
-		if baseInterval == 0 {
-			baseInterval = 5
-		}
-		growthRate, _ := strconv.ParseFloat(c.QueryParam("growth_rate"), 64)
-		if growthRate == 0 {
-			growthRate = 2
-		}
-		difficultyWeight, _ := strconv.ParseFloat(c.QueryParam("difficulty_weight"), 64)
-		if difficultyWeight == 0 {
-			difficultyWeight = 1000
-		}
-		overdueCap, _ := strconv.ParseFloat(c.QueryParam("overdue_cap"), 64)
-		if overdueCap == 0 {
-			overdueCap = 90
-		}
-		reviewCandidates := recommend.ReviewCandidates(solvedProblems, time.Now(), baseInterval, growthRate, difficultyWeight, overdueCap)
-		newCandidates := recommend.NewCandidates(tagStats, rating, candidates)
-
 		return c.JSON(http.StatusOK, recommendResponse{
 			Review: reviewCandidates,
 			New:    newCandidates,
@@ -185,6 +246,27 @@ func feedbackHandler(conn repository.DBTX) echo.HandlerFunc {
 	}
 }
 
+func acScoreHandler(conn repository.DBTX) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		ctx := c.Request().Context()
+		rating, err := client.FetchRating("uwaaaaaaa")
+		if err != nil {
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "rating取得失敗: " + err.Error()})
+		}
+		
+		baseInterval := parseFloatParam(c, "base_interval", defaultBaseInterval)
+		growthRate := parseFloatParam(c, "growth_rate", defaultGrowthRate)
+		difficultyWeight := parseFloatParam(c, "difficulty_weight", defaultDifficultyWeight)
+		overdueCap := parseFloatParam(c, "overdue_cap", defaultOverdueCap)
+
+		ranked, err := buildRankedRecommendations(ctx, conn, "uwaaaaaaa", rating, baseInterval, growthRate, difficultyWeight, overdueCap)
+		if err != nil {
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "統合推薦取得失敗: " + err.Error()})
+		}
+		return c.JSON(http.StatusOK, ranked)
+	}
+}
+
 func main() {
 	_ = godotenv.Load()
 	ctx := context.Background()
@@ -206,5 +288,6 @@ func main() {
 	e.GET("/api/cfRecommend", cfRecommendHandler(pool))
 	e.POST("/api/feedback", feedbackHandler(pool))
 	e.GET("/healthz", healthzHandler(pool))
+	e.GET("/api/unifiedRecommend", acScoreHandler(pool))
 	e.Logger.Fatal(e.Start(":8080"))
 }
