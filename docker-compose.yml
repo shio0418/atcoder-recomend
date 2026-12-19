@@ -31,7 +31,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 30s
 
   cf-service:
     build:
@@ -50,6 +50,23 @@ services:
       retries: 3
       start_period: 10s
 
+  ac-service:
+    build:
+      context: ./ml_service
+      dockerfile: Dockerfile.ac
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "postgres://postgres:postgres@db:5432/postgres"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 50053), timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
   api:
     build:
       context: ./backend
@@ -58,12 +75,15 @@ services:
       DATABASE_URL:  "postgres://postgres:postgres@db:5432/postgres"
       EMBEDDING_SERVICE_ADDR: "embedding-service:5051"
       CF_SERVICE_ADDR: "cf-service:50052"
+      AC_SERVICE_ADDR: "ac-service:50053"
     depends_on:
       db:
         condition: service_healthy
       embedding-service:
         condition: service_healthy
       cf-service:
+        condition: service_healthy
+      ac-service:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "-O", "/dev/null", "http://localhost:8080/healthz"]
