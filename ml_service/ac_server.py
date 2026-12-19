@@ -5,6 +5,7 @@ import psycopg2
 import os
 from dotenv import load_dotenv
 from hybrid_cf import load_problem_tags
+import pandas as pd
 from train_ac_model import (
     build_training_data,
     train_model,
@@ -23,7 +24,7 @@ class ACServicer(ac_pb2_grpc.ACServiceServicer):
         scores = {}
         for problem_id in request.problem_id:
             difficulty = self.difficulty_map.get(problem_id)
-            if difficulty is None:
+            if pd.isna(difficulty):
                 continue
             tags = self.problem_tags.get(problem_id, [])
             relevant = relevant_mastery_excluding(self.all_mastery, request.user_handle, tags, False)
