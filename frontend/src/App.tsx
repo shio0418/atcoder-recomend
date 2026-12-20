@@ -5,6 +5,7 @@ import { ReviewSettings } from './ReviewSettings'
 import { NewCandidateList } from './NewCandidateList'
 import { SearchSection } from './SearchSection'
 import { CFRecommendations } from './CFRecommendations'
+import { UnifiedRecommendations } from './UnifiedRecommendations'
 import './App.css'
 
 function App() {
@@ -40,6 +41,8 @@ function App() {
   return (
     <main>
       <h1>AtCoder問題推薦</h1>
+
+      <UnifiedRecommendations />
 
       <section>
         <h2>復習候補</h2>

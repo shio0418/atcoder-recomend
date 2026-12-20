@@ -11,6 +11,7 @@ import (
 	"cmp"
 	"context"
 	"log"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -109,7 +110,19 @@ func buildRankedRecommendations(ctx context.Context, conn repository.DBTX, userH
 	slices.SortFunc(ranked, func(a, b RankedCandidate) int {
 		return cmp.Compare(b.Score, a.Score)
 	})
-	return ranked, nil
+
+	n := len(ranked)
+	mid := n / 2
+	var median float32
+	if n%2 == 1 {
+		median = ranked[mid].Score
+	} else {
+		median = (ranked[mid-1].Score + ranked[mid].Score) / 2.0
+	}
+	slices.SortFunc(ranked, func(a, b RankedCandidate) int {
+		return cmp.Compare(math.Abs(float64(a.Score - median)), math.Abs(float64(b.Score - median)))
+	})
+	return ranked[:min(10, len(ranked))], nil
 }
 
 func recommendHandler(conn repository.DBTX) echo.HandlerFunc {
