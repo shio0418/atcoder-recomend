@@ -67,6 +67,7 @@ services:
       EMBEDDING_SERVICE_ADDR: "embedding-service:5051"
       CF_SERVICE_ADDR: "cf-service:50052"
       AC_SERVICE_ADDR: "ac-service:50053"
+      GEMINI_API_KEY: "${GEMINI_API_KEY}"
     depends_on:
       db:
         condition: service_healthy
