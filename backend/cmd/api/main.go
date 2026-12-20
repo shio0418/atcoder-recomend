@@ -75,7 +75,8 @@ func buildRankedRecommendations(ctx context.Context, conn repository.DBTX, userH
 	}
 	cfIDs, err := cf.Recommend(ctx, userHandle, 10)
 	if err != nil {
-		return nil, err
+		log.Printf("cf推薦取得失敗、スキップして続行: %v", err)
+		cfIDs = nil
 	}
 
 	sourcesByID := make(map[string][]string)
@@ -113,6 +114,9 @@ func buildRankedRecommendations(ctx context.Context, conn repository.DBTX, userH
 
 	n := len(ranked)
 	mid := n / 2
+	if n == 0 {
+		return []RankedCandidate{}, nil
+	}
 	var median float32
 	if n%2 == 1 {
 		median = ranked[mid].Score
