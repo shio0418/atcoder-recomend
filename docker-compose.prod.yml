@@ -8,6 +8,11 @@ services:
       POSTGRES_DB: "postgres"
     volumes:
       - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   embedding-service:
     image: shio041840/atcoder-embedding:latest
@@ -15,15 +20,44 @@ services:
     environment:
       DATABASE_URL: "postgres://postgres:${POSTGRES_PASSWORD}@db:5432/postgres"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 5051), timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   cf-service:
-    image: shio041840/atcoder-cf:latest  
+    image: shio041840/atcoder-cf:latest
     restart: unless-stopped
     environment:
       DATABASE_URL: "postgres://postgres:${POSTGRES_PASSWORD}@db:5432/postgres"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 50052), timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  ac-service:
+    image: shio041840/atcoder-ac:latest
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "postgres://postgres:${POSTGRES_PASSWORD}@db:5432/postgres"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 50053), timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   api:
     image: shio041840/atcoder-api:latest
@@ -32,11 +66,23 @@ services:
       DATABASE_URL:  "postgres://postgres:${POSTGRES_PASSWORD}@db:5432/postgres"
       EMBEDDING_SERVICE_ADDR: "embedding-service:5051"
       CF_SERVICE_ADDR: "cf-service:50052"
+      AC_SERVICE_ADDR: "ac-service:50053"
     depends_on:
-      - db
-      - embedding-service
-      - cf-service
-  
+      db:
+        condition: service_healthy
+      embedding-service:
+        condition: service_healthy
+      cf-service:
+        condition: service_healthy
+      ac-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
   frontend:
     image: shio041840/atcoder-frontend:latest
     restart: unless-stopped
@@ -46,7 +92,8 @@ services:
     volumes:
       - /home/deploy/certs:/etc/nginx/ssl:ro
     depends_on:
-      - api
+      api:
+        condition: service_healthy
 
 volumes:
   db_data:

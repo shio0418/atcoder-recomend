@@ -104,3 +104,35 @@ export async function fetchCFRecommendations(): Promise<string[]> {
   }
   return res.json()
 }
+
+export type RankedCandidate = {
+  problemId: string
+  source: string[]
+  score: number
+}
+
+export async function fetchUnifiedRecommendations(): Promise<RankedCandidate[]> {
+  const res = await fetch(`${API_BASE_URL}/api/unifiedRecommend`)
+  if (!res.ok) {
+    throw new Error(`統合推薦の取得に失敗しました (status: ${res.status})`)
+  }
+  return res.json()
+}
+
+export type FeedbackSource = 'review' | 'new' | 'cf' | 'search' | 'unified'
+export type Feedback = 'solved' | 'needed_help'
+
+export async function sendFeedback(
+  problemId: string,
+  source: FeedbackSource,
+  feedback: Feedback,
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/feedback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ problemId, source, feedback }),
+  })
+  if (!res.ok) {
+    throw new Error(`フィードバック送信に失敗しました (status: ${res.status})`)
+  }
+}

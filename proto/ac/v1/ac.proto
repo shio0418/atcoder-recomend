@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package ac.v1;
+
+option go_package = "atcoder-recomend/internal/pb/ac";
+
+service ACService {
+    rpc ScoreProblems(ScoreRequest) returns (ScoreResponse);
+}
+
+message ScoreRequest {
+    string user_handle = 1;
+    repeated string problem_id = 2;
+}
+
+message ScoreResponse {
+    map<string, float> scores = 1;
+}
