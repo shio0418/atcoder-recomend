@@ -12,9 +12,7 @@ import (
 )
 
 func main() {
-	if err := godotenv.Load(); err != nil {
-		log.Fatalf(".env読み込み失敗: %v", err)
-	}
+	_ = godotenv.Load()
 	ctx := context.Background()
 	conn, err := repository.Connect(ctx)
 	if err != nil {

@@ -1,0 +1,21 @@
+name: Data Sync
+
+on:
+  schedule:
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: deploy
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            docker compose -f docker-compose.prod.yml run --rm --entrypoint /app/server api
+            docker compose -f docker-compose.prod.yml run --rm --entrypoint /app/classify api
+            docker compose -f docker-compose.prod.yml run --rm --entrypoint /app/embed api
