@@ -3,6 +3,7 @@ package main
 import (
 	"atcoder-recomend/internal/ac"
 	"atcoder-recomend/internal/cf"
+	"atcoder-recomend/internal/classifier"
 	"atcoder-recomend/internal/client"
 	"atcoder-recomend/internal/embedding"
 	"atcoder-recomend/internal/model"
@@ -223,6 +224,41 @@ func searchProblemHandler(conn repository.DBTX) echo.HandlerFunc {
 	}
 }
 
+func tagsHandler() echo.HandlerFunc {
+	return func(c echo.Context) error {
+		return c.JSON(http.StatusOK, classifier.TagCandidates)
+	}
+}
+
+func manualFilterHandler(conn repository.DBTX) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		ctx := c.Request().Context()
+		tags := c.QueryParams()["tags"]
+
+		var difficultyMin, difficultyMax *int
+		if v := c.QueryParam("difficulty_min"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil {
+				return c.JSON(http.StatusBadRequest, map[string]string{"error": "difficulty_minは整数で指定してください"})
+			}
+			difficultyMin = &n
+		}
+		if v := c.QueryParam("difficulty_max"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil {
+				return c.JSON(http.StatusBadRequest, map[string]string{"error": "difficulty_maxは整数で指定してください"})
+			}
+			difficultyMax = &n
+		}
+
+		problems, err := repository.ListCandidateProblemsByFilter(ctx, conn, tags, difficultyMin, difficultyMax)
+		if err != nil {
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "候補取得失敗: " + err.Error()})
+		}
+		return c.JSON(http.StatusOK, problems)
+	}
+}
+
 func cfRecommendHandler(conn repository.DBTX) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		ctx := c.Request().Context()
@@ -306,5 +342,7 @@ func main() {
 	e.POST("/api/feedback", feedbackHandler(pool))
 	e.GET("/healthz", healthzHandler(pool))
 	e.GET("/api/unifiedRecommend", acScoreHandler(pool))
+	e.GET("/api/tags", tagsHandler())
+	e.GET("/api/manualFilter", manualFilterHandler(pool))
 	e.Logger.Fatal(e.Start(":8080"))
 }
