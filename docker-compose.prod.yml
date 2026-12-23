@@ -49,6 +49,8 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: "postgres://postgres:${POSTGRES_PASSWORD}@db:5432/postgres"
+    volumes:
+      - ac_gokart_cache:/app/resources
     depends_on:
       db:
         condition: service_healthy
@@ -98,3 +100,4 @@ services:
 
 volumes:
   db_data:
+  ac_gokart_cache:
