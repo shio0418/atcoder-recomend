@@ -45,7 +45,8 @@ class EvaluateModel(gokart.TaskOnKart):
     def run(self):
         model = self.load("model")
         X_eval, y_eval = self.load("eval")
-        self.dump(evaluate_model(model, X_eval, y_eval))
+        auc, logloss = evaluate_model(model, X_eval, y_eval)
+        self.dump({"auc": auc, "logloss": logloss})
 
 class CheckDrift(gokart.TaskOnKart):
     threshold = luigi.FloatParameter(default=0.4)
