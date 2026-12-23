@@ -49,6 +49,8 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: "postgres://postgres:${POSTGRES_PASSWORD}@db:5432/postgres"
+    volumes:
+      - ac_gokart_cache:/app/resources
     depends_on:
       db:
         condition: service_healthy
@@ -68,6 +70,7 @@ services:
       CF_SERVICE_ADDR: "cf-service:50052"
       AC_SERVICE_ADDR: "ac-service:50053"
       GEMINI_API_KEY: "${GEMINI_API_KEY}"
+      JEV_API_KEY: "${JEV_API_KEY}"
     depends_on:
       db:
         condition: service_healthy
@@ -98,3 +101,4 @@ services:
 
 volumes:
   db_data:
+  ac_gokart_cache:

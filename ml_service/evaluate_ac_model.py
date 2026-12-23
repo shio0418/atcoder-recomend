@@ -1,5 +1,4 @@
 import pandas as pd
-import mlflow
 from dotenv import load_dotenv
 import psycopg2
 import os
@@ -14,13 +13,15 @@ from hybrid_cf import load_problem_tags
 import numpy as np
 from sklearn.metrics import roc_auc_score, log_loss
 
-def load_eval_examples(conn):
+def load_eval_examples(conn, limit=50):
     return pd.read_sql("""
         SELECT problem_id,
             CASE WHEN bool_or(result = 'AC') THEN 1 ELSE 0 END AS label
         FROM submissions
         GROUP BY problem_id
-    """, conn)
+        ORDER BY MAX(submitted_at) DESC
+        LIMIT %(limit)s
+    """, conn, params={"limit":limit})
 
 def build_eval_data(conn, all_mastery, problem_tags, difficulty_map, user_handle="uwaaaaaaa"):
     eval_df = load_eval_examples(conn)
@@ -50,11 +51,12 @@ def evaluate_baseline(y_eval):
     return base_rate, loss
 
 if __name__ == "__main__":
+    import mlflow
     load_dotenv()
     conn = psycopg2.connect(os.environ["DATABASE_URL"])
 
     # 1. 学習
-    X_train, y_train = build_training_data(conn)
+    X_train, y_train = build_training_data(conn, None)
     model = train_model(X_train, y_train)
 
     # 2. 評価用の特徴量を作る(学習時と同じ参照テーブルを使い回す)

@@ -149,7 +149,7 @@ func ClassifyBatch(ctx context.Context, problems []model.Problem) ([]Classificat
 	for _, p := range problems {
 		result, err := classifyOne(ctx, p)
 		if err != nil {
-			log.Printf("タグ分類失敗")
+			log.Printf("タグ分類失敗 (%s): %v", p.ProblemID, err)
 			continue
 		}
 		results = append(results, result)
