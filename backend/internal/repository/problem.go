@@ -97,6 +97,29 @@ func ListCandidateProblems(ctx context.Context, conn DBTX) ([]model.Problem, err
 	return pgx.CollectRows(rows, pgx.RowToStructByNameLax[model.Problem])
 }
 
+func ListCandidateProblemsByFilter(ctx context.Context, conn DBTX, tags []string, difficultyMin *int, difficultyMax *int) ([]model.Problem, error) {
+	var tagsParam []string
+	if len(tags) > 0 {
+		tagsParam = tags
+	}
+	rows, err := conn.Query(ctx,
+		`SELECT problems.problem_id, problems.title, problems.difficulty, problems.tags, problems.contest_id
+		FROM problems
+		LEFT JOIN submissions ON problems.problem_id = submissions.problem_id AND submissions.result = 'AC'
+		WHERE problems.tags IS NOT NULL
+		AND problems.difficulty IS NOT NULL
+		AND submissions.problem_id IS NULL
+		AND ($1::text[] IS NULL OR problems.tags && $1::text[])
+		AND ($2::int IS NULL OR problems.difficulty >= $2)
+		AND ($3::int IS NULL OR problems.difficulty <= $3)`,
+		tagsParam, difficultyMin, difficultyMax,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByNameLax[model.Problem])
+}
+
 func FindSimilarProblems(ctx context.Context, conn DBTX, problemID string, limit int) ([]model.Problem, error) {
 	rows, err := conn.Query(ctx,
 		`SELECT problems.problem_id, problems.title, problems.difficulty, problems.tags, problems.contest_id

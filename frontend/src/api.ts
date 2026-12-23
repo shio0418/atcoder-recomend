@@ -119,7 +119,39 @@ export async function fetchUnifiedRecommendations(): Promise<RankedCandidate[]> 
   return res.json()
 }
 
-export type FeedbackSource = 'review' | 'new' | 'cf' | 'search' | 'unified'
+export async function fetchTags(): Promise<string[]> {
+  const res = await fetch(`${API_BASE_URL}/api/tags`)
+  if (!res.ok) {
+    throw new Error(`タグ一覧の取得に失敗しました (status: ${res.status})`)
+  }
+  return res.json()
+}
+
+export type ManualFilterParams = {
+  tags: string[]
+  difficultyMin?: number
+  difficultyMax?: number
+}
+
+export async function fetchManualFilter(params: ManualFilterParams): Promise<Problem[]> {
+  const query = new URLSearchParams()
+  for (const tag of params.tags) {
+    query.append('tags', tag)
+  }
+  if (params.difficultyMin !== undefined) {
+    query.set('difficulty_min', String(params.difficultyMin))
+  }
+  if (params.difficultyMax !== undefined) {
+    query.set('difficulty_max', String(params.difficultyMax))
+  }
+  const res = await fetch(`${API_BASE_URL}/api/manualFilter?${query.toString()}`)
+  if (!res.ok) {
+    throw new Error(`手動フィルタの取得に失敗しました (status: ${res.status})`)
+  }
+  return res.json()
+}
+
+export type FeedbackSource = 'review' | 'new' | 'cf' | 'search' | 'unified' | 'manual'
 export type Feedback = 'solved' | 'needed_help'
 
 export async function sendFeedback(

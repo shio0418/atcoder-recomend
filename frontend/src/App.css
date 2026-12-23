@@ -28,6 +28,28 @@ h1 {
   font-size: 1.5rem;
 }
 
+.page-tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.page-tabs button {
+  padding: 0.4rem 0.8rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.page-tabs button:disabled {
+  background: #06c;
+  color: #fff;
+  border-color: #06c;
+  cursor: default;
+}
+
 h2 {
   font-size: 1.1rem;
   border-bottom: 1px solid #ddd;

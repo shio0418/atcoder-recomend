@@ -6,9 +6,11 @@ import { NewCandidateList } from './NewCandidateList'
 import { SearchSection } from './SearchSection'
 import { CFRecommendations } from './CFRecommendations'
 import { UnifiedRecommendations } from './UnifiedRecommendations'
+import { ManualFilter } from './ManualFilter'
 import './App.css'
 
 function App() {
+  const [page, setPage] = useState<'home' | 'compare'>('home')
   const [data, setData] = useState<RecommendResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -42,23 +44,51 @@ function App() {
     <main>
       <h1>AtCoder問題推薦</h1>
 
-      <UnifiedRecommendations />
+      <nav className="page-tabs">
+        <button
+          type="button"
+          onClick={() => setPage('home')}
+          disabled={page === 'home'}
+        >
+          ホーム
+        </button>
+        <button
+          type="button"
+          onClick={() => setPage('compare')}
+          disabled={page === 'compare'}
+        >
+          統合ランキングと比較
+        </button>
+      </nav>
 
-      <section>
-        <h2>復習候補</h2>
-        <ReviewSettings onApply={loadRecommendations} loading={loading} />
-        {error && <p className="error">エラー: {error}</p>}
-        <ReviewList problems={data.review} />
-      </section>
+      {page === 'home' && (
+        <>
+          <UnifiedRecommendations />
 
-      <section>
-        <h2>新規開拓候補</h2>
-        <NewCandidateList problems={data.new} />
-      </section>
+          <section>
+            <h2>復習候補</h2>
+            <ReviewSettings onApply={loadRecommendations} loading={loading} />
+            {error && <p className="error">エラー: {error}</p>}
+            <ReviewList problems={data.review} />
+          </section>
 
-      <SearchSection />
+          <section>
+            <h2>新規開拓候補</h2>
+            <NewCandidateList problems={data.new} />
+          </section>
 
-      <CFRecommendations />
+          <SearchSection />
+
+          <CFRecommendations />
+        </>
+      )}
+
+      {page === 'compare' && (
+        <>
+          <UnifiedRecommendations />
+          <ManualFilter />
+        </>
+      )}
     </main>
   )
 }
