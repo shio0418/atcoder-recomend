@@ -4,9 +4,11 @@ from train_ac_model import build_training_data, train_model
 from evaluate_ac_model import load_eval_examples, evaluate_model, compute_all_mastery, load_problem_tags, load_difficulty, build_eval_data
 import psycopg2
 import os
+import datetime
 
 class BuildTrainingData(gokart.TaskOnKart):
     seed = luigi.IntParameter(default=42)
+    run_date = luigi.Parameter()
 
     def run(self):
         conn = psycopg2.connect(os.environ["DATABASE_URL"])
@@ -15,6 +17,7 @@ class BuildTrainingData(gokart.TaskOnKart):
 
 class TrainModel(gokart.TaskOnKart):
     seed = luigi.IntParameter(default=42)
+    run_date = luigi.Parameter()
 
     def requires(self):
         return BuildTrainingData(seed=self.seed)
@@ -26,6 +29,7 @@ class TrainModel(gokart.TaskOnKart):
 
 class LoadEvalWindow(gokart.TaskOnKart):
     window_size = luigi.IntParameter(default=50)
+    run_date = luigi.Parameter()
 
     def run(self):
         conn = psycopg2.connect(os.environ["DATABASE_URL"])
@@ -38,6 +42,7 @@ class LoadEvalWindow(gokart.TaskOnKart):
 class EvaluateModel(gokart.TaskOnKart):
     seed = luigi.IntParameter(default=42)
     window_size = luigi.IntParameter(default=50)
+    run_date = luigi.Parameter()
 
     def requires(self):
         return {"model": TrainModel(seed=self.seed), "eval": LoadEvalWindow(window_size=self.window_size)}
@@ -50,6 +55,8 @@ class EvaluateModel(gokart.TaskOnKart):
 
 class CheckDrift(gokart.TaskOnKart):
     threshold = luigi.FloatParameter(default=0.4)
+    run_date = luigi.Parameter()
+
     def requires(self):
         return EvaluateModel()
 
@@ -58,5 +65,6 @@ class CheckDrift(gokart.TaskOnKart):
         self.dump(metrics["logloss"] > self.threshold)
 
 if __name__ == "__main__":
-    drifted = gokart.build(CheckDrift())
+    today = datetime.date.today().isformat()
+    drifted = gokart.build(CheckDrift(run_date=today))
     print("DRIFT_DETECTED" if drifted else "OK")

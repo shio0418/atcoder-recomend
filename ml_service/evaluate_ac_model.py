@@ -1,5 +1,4 @@
 import pandas as pd
-import mlflow
 from dotenv import load_dotenv
 import psycopg2
 import os
@@ -52,6 +51,7 @@ def evaluate_baseline(y_eval):
     return base_rate, loss
 
 if __name__ == "__main__":
+    import mlflow
     load_dotenv()
     conn = psycopg2.connect(os.environ["DATABASE_URL"])
 
