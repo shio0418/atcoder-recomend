@@ -152,7 +152,7 @@ export async function fetchManualFilter(params: ManualFilterParams): Promise<Pro
 }
 
 export type FeedbackSource = 'review' | 'new' | 'cf' | 'search' | 'unified' | 'manual'
-export type Feedback = 'solved' | 'needed_help'
+export type Feedback = 'too_easy' | 'just_right' | 'too_hard'
 
 export async function sendFeedback(
   problemId: string,

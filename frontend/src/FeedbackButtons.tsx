@@ -20,11 +20,14 @@ export function FeedbackButtons({ problemId, source }: Props) {
 
   return (
     <span className="feedback-buttons">
-      <button type="button" onClick={() => handleClick('solved')}>
-        解けた
+      <button type="button" onClick={() => handleClick('too_easy')}>
+        簡単すぎた
       </button>
-      <button type="button" onClick={() => handleClick('needed_help')}>
-        解けない/解答見た
+      <button type="button" onClick={() => handleClick('just_right')}>
+        ちょうど良かった
+      </button>
+      <button type="button" onClick={() => handleClick('too_hard')}>
+        難しすぎた
       </button>
     </span>
   )
