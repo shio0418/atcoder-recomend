@@ -292,6 +292,9 @@ func feedbackHandler(conn repository.DBTX) echo.HandlerFunc {
 		if err := c.Bind(&req); err != nil {
 			return c.JSON(http.StatusBadRequest, map[string]string{"error": "リクエストが不正です"})
 		}
+		if req.Feedback != "too_easy" && req.Feedback != "just_right" && req.Feedback != "too_hard" {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "feedbackの値が不正です"})
+		}
 		if err := repository.InsertRecommendationFeedback(ctx, conn, req.ProblemID, req.Source, req.Feedback); err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "フィードバック記録失敗: " + err.Error()})
 		}
